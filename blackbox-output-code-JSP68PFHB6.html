@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🧩 Neon Puzzle - 5 Level Challenge</title>
+    <style>
+        :root {
+            --primary-glow: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --success-glow: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            --glass-bg: rgba(255, 255, 255, 0.1);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --shadow-3d: 15px 15px 30px rgba(0,0,0,0.3), -10px -10px 20px rgba(255,255,255,0.2);
+            --glow-neon: 0 0 25px rgba(255, 255, 255, 0.6);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            min-height: 100vh;
+            background: radial-gradient(ellipse at top, #0c0c1e 0%, #1a1a3a 40%, #2d1b69 100%);
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            display: flex; flex-direction: column; align-items: center;
+            padding: 20px; overflow-x: hidden;
+            position: relative;
+        }
+        body::before {
+            content: ''; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: 
+                radial-gradient(2px 2px at 20px 30px, #eee, transparent),
+                radial-gradient(2px 2px at 40px 70px, rgba(255,255,255,0.8), transparent),
+                radial-gradient(1px 1px at 90px 40px, #fff, transparent),
+                radial-gradient(1px 1px at 130px 80px, rgba(255,255,255,0.6), transparent);
+            background-repeat: repeat;
+            background-size: 200px 100px;
+            animation: starfield 50s linear infinite;
+            z-index: -1;
+        }
+        @keyframes starfield { 100% { transform: translateY(50px); } }
+
+        .header {
+            text-align: center; margin-bottom: 30px; color: white;
+        }
+        .title {
+            font-size: clamp(2.5em, 6vw, 4em); font-weight: 900;
+            background: var(--primary-glow); -webkit-background-clip: text;
+            background-clip: text; margin-bottom: 10px; letter-spacing: -0.03em;
+        }
+        .level-info {
+            background: var(--glass-bg); backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border); border-radius: 20px;
+            padding: 15px 30px; display: inline-block;
+            box-shadow: var(--shadow-3d);
+        }
+        .level-current {
+            font-size: 1.8em; font-weight: 800; color: #00f2fe;
+            text-shadow: var(--glow-neon);
+        }
+
+        .game-container {
+            background: var(--glass-bg); backdrop-filter: blur(25px);
+            border: 1px solid var(--glass-border); border-radius: 32px;
+            padding: 40px; max-width: 700px; width: 100%;
+            box-shadow: var(--shadow-3d), 0 0 60px rgba(255,255,255,0.1);
+            position: relative; overflow: hidden;
+        }
+        .game-container::before {
+            content: ''; position: absolute; top: -50%; left: -50%;
+            width: 200%; height: 200%; background: radial-gradient(circle, rgba(255,255,255,0.05) 0%, transparent 70%);
+            animation: shimmer 3s infinite;
+        }
+        @keyframes shimmer { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .puzzle-board {
+            display: grid; gap: 12px; justify-content: center; margin: 30px 0;
+            perspective: 1000px; padding: 20px;
+        }
+        .target-slot {
+            width: 90px; height: 90px; border-radius: 18px;
+            background: rgba(255,255,255,0.15); border: 3px dashed rgba(255,255,255,0.4);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 2.5em; transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            box-shadow: inset 0 4px 12px rgba(0,0,0,0.2);
+        }
+        .target-slot.drag-hover {
+            border-color: #00f2fe; background: rgba(0, 242, 254, 0.15);
+            transform: scale(1.05); box-shadow: var(--glow-neon);
+        }
+        .target-slot.filled { border-style: solid; border-color: #4facfe; }
+
+        .pieces-container {
+            display: flex; flex-wrap: wrap; justify-content: center; gap: 15px;
+            margin: 30px 0; padding: 20px; background: rgba(0,0,0,0.1);
+            border-radius: 24px; backdrop-filter: blur(10px);
+        }
+        .piece {
+            width: 90px; height: 90px; border-radius: 18px;
+            background: linear-gradient(145deg, rgba(255,255,255,0.3), rgba(255,255,255,0.1));
+            border: 3px solid rgba(255,255,255,0.5); 
+            display: flex; align-items: center; justify-content: center;
+            font-size: 2.5em; cursor: grab; transition: all 0.3s ease;
+            box-shadow: var(--shadow-3d); user-select: none;
+            transform-style: preserve-3d;
+        }
+        .piece:hover { transform: translateY(-8px) rotateY(10deg) scale(1.05); }
+        .piece.dragging { 
+            transform: rotateY(180deg) scale(1.2) !important;
+            box-shadow: var(--glow-neon), 0 20px 40px rgba(0,0,0,0.4);
+            z-index: 100;
+        }
+        .piece.correct {
+            background: var(--success-glow); border-color: rgba(255,255,255,1);
+            animation: correctPulse 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+        @keyframes correctPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+        }
+
+        .controls {
+            display: flex; gap: 15px; justify-content: center; flex-wrap: wrap;
+            margin-top: 30px;
+        }
+        .btn {
+            padding: 16px 32px; border: none; border-radius: 25px;
+            font-size: 1.1em; font-weight: 700; cursor: pointer;
+            backdrop-filter: blur(15px); transition: all 0.3s ease;
+            box-shadow: var(--shadow-3d);
+        }
+        .btn-primary {
+            background: var(--primary-glow); color: white;
+            min-width: 140px;
+        }
+        .btn-primary:hover:not(:disabled) { 
+            transform: translateY(-5px) scale(1.05); box-shadow: var(--glow-neon); 
+        }
+        .btn-success { background: var(--success-glow); color: white; }
+        .btn-secondary {
+            background: rgba(255,255,255,0.15); color: white;
+            border: 1px solid var(--glass-border);
+        }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        .progress-bar {
+            width: 100%; height: 12px; background: rgba(0,0,0,0.3);
+            border-radius: 10px; overflow: hidden; margin: 20px 0;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .progress-fill {
+            height: 100%; background: var(--success-glow);
+            border-radius: 10px; transition: width 0.8s ease;
+            box-shadow: var(--glow-neon);
+        }
+
+        .celebration {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(30px); display: none; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 1000;
+            animation: modalSlide 0.5s ease;
+        }
+        .celebration.show { display: flex; }
+        @keyframes modalSlide { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
+        .celebration-title { 
+            font-size: 4em; background: var(--success-glow); -webkit-background-clip: text;
+            background-clip: text; margin-bottom: 20px; text-shadow: var(--glow-neon);
+        }
+
+        @media (max-width: 600px) {
+            .puzzle-board { gap: 8px; }
+            .piece, .target-slot { width: 70px; height: 70px; font-size: 2em; }
+            .game-container { padding: 25px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1 class="title">🧩 Neon Puzzle</h1>
+        <div class="level-info">
+            <span class="level-current" id="levelDisplay">Level 1</span>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="game-container">
+        <div class="puzzle-board" id="puzzleBoard"></div>
+        
+        <div class="pieces-container" id="piecesContainer"></div>
+        
+        <div class="controls">
+            <button class="btn btn-secondary" id="resetBtn" onclick="resetLevel()">🔄 Reset</button>
+            <button class="btn btn-primary" id="checkBtn" onclick="checkPuzzle()">✅ Check</button>
+            <button class="btn btn-success" id="nextBtn" onclick="nextLevel()" disabled>➡️ Next</button>
+        </div>
+    </div>
+
+    <div class="celebration" id="celebration">
+        <div class="celebration-title">🎉 LEVEL COMPLETE!</div>
+        <div style="font-size: 1.8em; color: white; margin: 20px 0;">Perfect Puzzle!</div>
+        <button class="btn btn-primary" style="font-size: 1.3em; padding: 20px 50px;" onclick="nextLevel()">Continue ➡️</button>
+    </div>
+
+    <script>
+        const levels = [
+            // Level 1: 3x3 Easy
+            { size: 3, pieces: ['🐱','🐶','🐭','🐹','🐰','🦊','🐻','🐼','🐨'] },
+            // Level 2: 4x4 Medium
+            { size: 4, pieces: ['🍎','🍌','🍊','🍇','🍉','🍓','🍍','🥝','🍒','🍑','🥭','🍈','🍋','🍍','🥥','🍐'] },
+            // Level 3: 3x3 Hard (mixed)
+            { size: 3, pieces: ['🚗','🚙','🚌','🚚','🚜','🛺','🏍️','🚲','🛴'] },
+            // Level 4: 4x4 Color challenge
+            { size: 4, pieces: ['🔴','🟠','🟡','🟢','🔵','🟣','⚫','⚪','🟤','🔸','🔹','🔺','🔻','💎','⭐','🌟'] },
+            // Level 5: 5x5 Master
+            { size: 5, pieces: ['🌈','☀️','🌙','⭐','🌟','💫','✨','🎆','🎇','🌺','🌸','🌻','🍀','🍃','🍂'] }
+        ];
+
+        let currentLevel = 0;
+        let puzzleSize = 3;
+        let correctPositions = [];
+        let draggedPiece = null;
+
+        function initLevel(levelIndex) {
+            currentLevel = levelIndex;
+            const level = levels[levelIndex];
+            puzzleSize = level.size;
+            
+            // Setup board
+            const board = document.getElementById('puzzleBoard');
+            board.innerHTML = '';
+            board.style.gridTemplateColumns = `repeat(${puzzleSize}, 1fr)`;
+            
+            correctPositions = [];
+            for (let i = 0; i < puzzleSize * puzzleSize; i++) {
+                const slot = document.createElement('div');
+                slot.className = 'target-slot';
+                slot.dataset.index = i;
+                board.appendChild(slot);
+                correctPositions.push(level.pieces[i]);
+            }
+            
+            // Setup pieces (shuffled)
+            const piecesContainer = document.getElementById('piecesContainer');
+            const shuffledPieces = [...level.pieces].sort(() => Math.random() - 0.5);
+            piecesContainer.innerHTML = '';
+            
+            shuffledPieces.forEach((piece, i) => {
+                const pieceEl = document.createElement('div');
+                pieceEl.className = 'piece';
+                pieceEl.draggable = true;
+                pieceEl.textContent = piece;
+                pieceEl.dataset.targetIndex = i;
+                piecesContainer.appendChild(pieceEl);
+                
+                // Drag events
+                pieceEl.addEventListener('dragstart', (e) => {
+                    draggedPiece = pieceEl;
+                    pieceEl.classList.add('dragging');
+                });
+                pieceEl.addEventListener('dragend', () => {
+                    pieceEl.classList.remove('dragging');
+                });
+            });
+            
+            // Target events
+            document.querySelectorAll('.target-slot').forEach(slot => {
+                slot.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    slot.classList.add('drag-hover');
+                });
+                slot.addEventListener('dragleave', () => {
+                    slot.classList.remove('drag-hover');
+                });
+                slot.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    if (draggedPiece) {
+                        slot.appendChild(draggedPiece);
+                        slot.classList.add('filled');
+                        slot.classList.remove('drag-hover');
+                    }
+                });
+            });
+            
+            updateUI();
+            document.getElementById('nextBtn').disabled = true;
+        }
+
+        function checkPuzzle() {
+            let correctCount = 0;
+            document.querySelectorAll('.target-slot').forEach((slot, index) => {
+                const piece = slot.querySelector('.piece');
+                if (piece && piece.textContent === correctPositions[index]) {
+                    piece.classList.add('correct');
+                    correctCount++;
+                }
+            });
+            
+            if (correctCount === puzzleSize * puzzleSize) {
+                showCelebration();
+            } else {
+                alert(`✨ ${correctCount}/${puzzleSize * puzzleSize} Benar! Coba lagi! 💪`);
+            }
+        }
+
+        function nextLevel() {
+            hideCelebration();
+            if (currentLevel < levels.length - 1) {
+                initLevel(currentLevel + 1);
+            } else {
+                alert('🏆 SELAMAT! KAMU MELEWATI SEMUA LEVEL! 🎉');
+                initLevel(0);
+            }
+        }
+
+        function resetLevel() {
+            initLevel(currentLevel);
+            hideCelebration();
+        }
+
+        function updateUI() {
+            document.getElementById('levelDisplay').textContent = `Level ${currentLevel + 1}`;
+            const progress = ((currentLevel + 1) / levels.length) * 100;
+            document.getElementById('progressFill').style.width = `${progress}%`;
+        }
+
+        function showCelebration() {
+            document.getElementById('celebration').classList.add('show');
+            document.getElementById('nextBtn').disabled = false;
+        }
+
+        function hideCelebration() {
+            document.getElementById('celebration').classList.remove('show');
+        }
+
+        // Initialize game
+        initLevel(0);
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Enter') checkPuzzle();
+            if (e.code === 'KeyR') resetLevel();
+        });
+    </script>
+</body>
+</html>
